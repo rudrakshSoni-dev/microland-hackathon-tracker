@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediSaathi Build Tracker</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --surface-2: #f0f2f5;
+    --border: #dfe3e8;
+    --text: #17202a;
+    --muted: #5d6b7a;
+    --primary: #0f766e;
+    --primary-soft: #ccfbf1;
+    --done: #15803d;
+    --done-soft: #dcfce7;
+    --doing: #1d4ed8;
+    --doing-soft: #dbeafe;
+    --blocked: #b91c1c;
+    --blocked-soft: #fee2e2;
+    --human: #a16207;
+    --human-soft: #fef3c7;
+    --locked: #6b7280;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .06);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e1116;
+      --surface: #161b22;
+      --surface-2: #1d232c;
+      --border: #2d3540;
+      --text: #e6edf3;
+      --muted: #9aa7b4;
+      --primary: #2dd4bf;
+      --primary-soft: #0f3d39;
+      --done: #4ade80;
+      --done-soft: #12341f;
+      --doing: #60a5fa;
+      --doing-soft: #172a4a;
+      --blocked: #f87171;
+      --blocked-soft: #3d1717;
+      --human: #fbbf24;
+      --human-soft: #3a2c0b;
+      --locked: #8b949e;
+      --shadow: none;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e1116;
+    --surface: #161b22;
+    --surface-2: #1d232c;
+    --border: #2d3540;
+    --text: #e6edf3;
+    --muted: #9aa7b4;
+    --primary: #2dd4bf;
+    --primary-soft: #0f3d39;
+    --done: #4ade80;
+    --done-soft: #12341f;
+    --doing: #60a5fa;
+    --doing-soft: #172a4a;
+    --blocked: #f87171;
+    --blocked-soft: #3d1717;
+    --human: #fbbf24;
+    --human-soft: #3a2c0b;
+    --locked: #8b949e;
+    --shadow: none;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 20px 16px 64px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
+  h2 { font-size: 17px; margin: 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 12px; cursor: pointer; min-height: 36px;
+  }
+  button:hover { border-color: var(--primary); }
+  button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  :root[data-theme="dark"] button.primary { color: #04201d; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) button.primary { color: #04201d; } }
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--primary); outline-offset: 2px;
+  }
+
+  /* Header */
+  .top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: var(--shadow);
+  }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 16px 0; }
+  .stat { padding: 14px 16px; }
+  .stat .label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .stat .value { font-size: 22px; font-weight: 650; margin-top: 2px; }
+  .bar { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .bar > span { display: block; height: 100%; background: var(--primary); border-radius: 99px; transition: width .3s; }
+  .next { display: flex; flex-direction: column; gap: 8px; }
+  .next .title { font-weight: 600; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .clock-input { padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); max-width: 100%; }
+
+  /* Toolbar */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 16px; }
+  .search {
+    flex: 1 1 220px; min-width: 0; padding: 8px 12px; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--surface);
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    border-radius: 99px; padding: 4px 12px; min-height: 32px; font-size: 13px;
+  }
+  .chip[aria-pressed="true"] { background: var(--primary-soft); border-color: var(--primary); color: var(--text); }
+
+  /* Phases */
+  .phase { margin-bottom: 16px; overflow: hidden; }
+  .phase-head {
+    display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between;
+    padding: 12px 16px; border-bottom: 1px solid var(--border); background: var(--surface-2);
+  }
+  .phase-head .bar { width: 160px; margin-top: 0; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600;
+    padding: 2px 8px; border-radius: 99px; white-space: nowrap;
+  }
+  .b-done { background: var(--done-soft); color: var(--done); }
+  .b-doing { background: var(--doing-soft); color: var(--doing); }
+  .b-blocked { background: var(--blocked-soft); color: var(--blocked); }
+  .b-human { background: var(--human-soft); color: var(--human); }
+  .b-ready { background: var(--primary-soft); color: var(--primary); }
+  .b-locked { background: var(--surface-2); color: var(--locked); border: 1px solid var(--border); }
+  .b-late { background: var(--blocked-soft); color: var(--blocked); }
+
+  /* Tasks */
+  .task { border-bottom: 1px solid var(--border); }
+  .task:last-child { border-bottom: 0; }
+  .task.is-next { box-shadow: inset 4px 0 0 var(--primary); }
+  .task-main { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 10px 16px; }
+  .task-main select {
+    padding: 4px 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface);
+    min-height: 34px; font-size: 13px;
+  }
+  .task-title { min-width: 0; }
+  .task-title .id { font-weight: 700; font-variant-numeric: tabular-nums; margin-right: 6px; }
+  .task-title .name { font-weight: 550; }
+  .task.st-done .name { text-decoration: line-through; color: var(--muted); }
+  .task-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .expand { background: transparent; border: 0; padding: 6px 8px; color: var(--muted); }
+  .expand[aria-expanded="true"] .chev { transform: rotate(90deg); }
+  .chev { display: inline-block; transition: transform .15s; }
+  .details { display: none; padding: 0 16px 14px 16px; }
+  .task.open .details { display: block; }
+  .details dl { display: grid; grid-template-columns: 80px 1fr; gap: 6px 12px; margin: 0 0 10px; }
+  .details dt { color: var(--muted); font-size: 13px; }
+  .details dd { margin: 0; }
+  .dep {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px;
+    padding: 1px 8px; min-height: 26px; font-size: 13px; margin: 0 4px 4px 0;
+  }
+  .dep.ok { border-color: var(--done); color: var(--done); }
+  .note {
+    width: 100%; min-height: 64px; padding: 8px 10px; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--surface); resize: vertical;
+  }
+  .copy-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .empty { padding: 16px; color: var(--muted); }
+
+  .footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+    background: var(--text); color: var(--bg); padding: 8px 16px; border-radius: 8px;
+    font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .toast.show { opacity: 1; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  @media (max-width: 560px) {
+    .task-main { grid-template-columns: 1fr auto; }
+    .task-main select { grid-column: 1 / -1; justify-self: start; }
+    .details dl { grid-template-columns: 1fr; gap: 2px; }
+    .details dt { margin-top: 6px; }
+    .phase-head .bar { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>MediSaathi Build Tracker</h1>
+      <div class="muted small">48 single-session tasks from CLAUDE.md · Microland 24-hour hackathon</div>
+    </div>
+    <div class="row">
+      <button id="themeBtn" type="button">Theme: auto</button>
+    </div>
+  </header>
+
+  <section class="stats" aria-label="Summary">
+    <div class="card stat">
+      <div class="label">Overall progress</div>
+      <div class="value" id="overallText">0 / 0</div>
+      <div class="bar" aria-hidden="true"><span id="overallBar" style="width:0"></span></div>
+      <div class="small muted" id="statusCounts" style="margin-top:6px"></div>
+    </div>
+    <div class="card stat">
+      <div class="label">Hackathon clock</div>
+      <div class="value" id="clockText">Not started</div>
+      <div class="small muted" id="clockHint">Set the start time to track the hour gates.</div>
+      <div class="row" style="margin-top:8px">
+        <input id="startInput" class="clock-input" type="datetime-local" aria-label="Hackathon start time">
+        <button id="startNowBtn" type="button">Start now</button>
+      </div>
+    </div>
+    <div class="card stat next">
+      <div class="label">Next up</div>
+      <div class="title" id="nextTitle">—</div>
+      <div class="small muted" id="nextMeta"></div>
+      <div class="row">
+        <button id="nextCopyBtn" type="button" class="primary">Copy prompt for Claude</button>
+        <button id="nextJumpBtn" type="button">Show task</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="toolbar">
+    <label class="sr-only" for="search">Search tasks</label>
+    <input id="search" class="search" type="search" placeholder="Search by ID, title or PLAN section…">
+    <div class="chips" role="group" aria-label="Filter tasks" id="filters"></div>
+  </div>
+
+  <main id="phases"></main>
+
+  <div class="footer">
+    <button id="mdBtn" type="button">Copy checklist as Markdown</button>
+    <button id="exportBtn" type="button">Export progress (JSON)</button>
+    <button id="importBtn" type="button">Import progress</button>
+    <input id="importFile" type="file" accept="application/json" aria-label="Progress file to import" hidden>
+    <button id="resetBtn" type="button">Reset all</button>
+  </div>
+  <p class="small muted">Progress is saved in this browser only. Use Export/Import to move it to another machine or share it with a teammate.</p>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const PHASES = [
+    { id: 0, name: 'Phase 0 · Foundation', block: [0, 2] },
+    { id: 1, name: 'Phase 1 · Core data & screens', block: [2, 6] },
+    { id: 2, name: 'Phase 2 · Native features', block: [6, 10] },
+    { id: 3, name: 'Phase 3 · AI agent', block: [10, 15] },
+    { id: 4, name: 'Phase 4 · Caregiver & server jobs', block: [15, 18] },
+    { id: 5, name: 'Phase 5 · Hardening, polish, demo', block: [18, 23] },
+  ];
+
+  // [id, title, phase, needs[], human, refs, do, verify]
+  const RAW = [
+    ['T00','Team folder + workspace root',0,[],true,'§5 §14.2','Ask for the team name; root package.json with workspaces; editorconfig, Prettier, ESLint; empty shared/server/client packages; README stub.','npm install succeeds; npm ls --workspaces lists 3 workspaces.'],
+    ['T01','Shared constants + IDs',0,['T00'],false,'§6.1 §6.4','constants.js, ids.js (doseEventId, notificationId djb2 & 0x7fffffff), index.js re-exports, tests.','Shared tests green; notificationId stable, positive, < 2^31 over 10k inputs.'],
+    ['T02','Shared schedule builder',0,['T01'],false,'§6.2','buildSchedule(med, mealTimes) for every frequency × mealRelation, custom times, preferredSlot; sorted HH:mm.','Tests cover the full table.'],
+    ['T03','Shared dose-event generator',0,['T02'],false,'§6.3','generateDoseEvents with date-fns-tz, skip past/out-of-range, deterministic IDs, injectable now.','7-day count, past skipped, endDate, IST→UTC, identical IDs on re-run.'],
+    ['T04','Shared zod schemas',0,['T01'],false,'§6.5 §10.4','medicationSchema, goalSchema, proposalSchema, interactionsRequestSchema, linkCodeSchema.','Valid fixtures parse; each invalid field rejected.'],
+    ['T05','Client scaffold',0,['T00'],false,'§7.1 §7.2 §7.7','Vite + React, Tailwind v4, theme tokens + dark variant, i18next en/hi, full route tree with placeholders, @shared alias.','Build passes; every route renders; dark class switches colours.'],
+    ['T06','Capacitor + Android project',0,['T05'],true,'§8.1','Capacitor 8, capacitor.config.json, cap add android, manifest permissions + speech <queries>, ic_stat_pill.','App opens on a real Android 14+ phone.'],
+    ['T07','Native plugin spike (go/no-go)',0,['T06'],true,'§8.2–§8.5 §19','Install plugins; /dev/spike with notification, biometric, speech, push buttons. Downgrade whole project to Cap 7 if speech fails.','User confirms all 4 on the phone; Capacitor version recorded.'],
+    ['T08','Server scaffold',0,['T00','T04'],false,'§9.1–§9.3 §14.1','App factory, boot, zod env, logger, AppError, middleware stack, /health, .env.example, Dockerfile.','supertest: /health 200, unknown → 404 JSON, oversized body → 413.'],
+    ['T09','Deploy API skeleton',0,['T08'],true,'§14.3 D19','Guide gcloud run deploy (or Render fallback); record URL in CLAUDE.md and client/.env.example.','curl <url>/health returns ok: true.'],
+
+    ['T10','Firebase client setup',1,['T05'],true,'§7.4 §14.1','lib/firebase.js (native-aware auth persistence + persistentLocalCache), platform.js, .env.example; google-services.json placed.','Boots with no Firebase errors on web and phone.'],
+    ['T11','Auth + session + guards',1,['T10','T12'],false,'§7.2 §7.3 §7.5 §11','Session store, Login/Signup, users/{uid} doc, useAuthUser/useProfile, RequireAuth/RequireRole, redirect by role.','Patient → /p/today, caregiver → /c/dashboard, session survives refresh.'],
+    ['T12','UI component kit + layouts',1,['T05'],false,'§5 §7.2 §7.6','Button…MedPill, Toaster, OfflineBanner, PatientLayout bottom tabs, CaregiverLayout sidebar, ErrorBoundary.','/dev/kit renders everything in light, dark, large text.'],
+    ['T13','Theme, large text, profile basics',1,['T11'],false,'§7.3 §7.5 §7.7','prefs.js, theme + large text applied on boot, status bar colour, Profile screen saving to users doc.','Settings persist; language switches UI; no overflow in large text.'],
+    ['T14','Drug data pipeline + seed data',1,['T00'],false,'§13','build-brands.js, build-ddinter.js, SEED brands.csv / synonyms.json / pairs, data-prep/README.md.','Scripts output valid JSON; invalid rows reported.'],
+    ['T15','Server auth middleware + drug search',1,['T08','T14'],false,'§9.3 §9.4 §9.5','Admin init, requireAuth (+60s profile cache), requireRole, drugIndex (Fuse 0.35), GET /api/drugs/search.','401 without token; exact/generic/typo search; unknown → null.'],
+    ['T16','Server interactions',1,['T15'],false,'§9.4 §9.5','Synonym normalisation, sorted pair keys, unknown list, disclaimer + DDInter source.','Order-insensitive pairs; paracetamol→acetaminophen; unknowns reported.'],
+    ['T17','Client API wrapper + data hooks',1,['T11'],false,'§7.3 §7.9','api.js (ID token, timeout, error→i18n), useMedications, useDoseEvents, useAlerts, useOnline.','Live data on a dev page; offline keeps data with fromCache.'],
+    ['T18','Add medicine (form + autocomplete + doses)',1,['T03','T04','T12','T15','T16','T17'],false,'§7.5 §7.8','DrugAutocomplete (250 ms debounce, offline Fuse), MedForm + zod + auto times, save med + 7-day doses, interaction warning.','DoseEvents created; offline add syncs later; known pair shows warning.'],
+    ['T19','Medicine list + edit/delete',1,['T18'],false,'§7.5','MedList, edit regenerates future doses, soft delete, requireUnlock() stub.','Edits reflect on Today; delete keeps history.'],
+    ['T20','Today screen + mark dose',1,['T17','T18'],false,'§7.5 §8.2.3','Timeline, DoseCard, ProgressRing, NextDoseBanner, markDose batch + stock increment, skip reason, 5-min undo.','Taken/Skip/Undo correct, including offline.'],
+
+    ['T21','Notifications: permissions, exact alarms, channels',2,['T20','T07'],true,'§8.2.1 D12','Permission flow, checkExactNotificationSetting, dose/followup channels, DOSE actions, init.js on launch/resume, explainer + banner.','Exact-alarm settings screen opens; re-asks after revoke.'],
+    ['T22','Reminder sync + actions + window top-up',2,['T21'],true,'§8.2.2 §8.2.4 §8.2.5','syncReminders diff, follow-ups, cap 400, allowWhileIdle, taken/snooze/tap listeners, 7-day top-up.','Fires with app killed; Taken from notification; follow-up cancelled; airplane mode ok.'],
+    ['T23','Refill check',2,['T22'],false,'§8.2.6','Local notification + refill_<medId>_<date> alert (pushed:false).','One notification + one alert per day.'],
+    ['T24','Biometric lock, login, caregiver lock',2,['T13','T19'],true,'§8.3 D17','biometric.js, Unlock screen, real RequireUnlock, 5-min background lock, profile toggle, gate med edit/delete.','Prompts on phone; logout clears credentials; toggle hidden on web.'],
+    ['T25','Onboarding flow',2,['T21','T13'],false,'§7.5','Language → consent (consentAt) → permission explainers → meal times; shown once per user.','New account sees it once; existing account skips.'],
+    ['T26','Push registration',2,['T10','T11'],true,'§8.4','push.js: request, register, save/remove token, alerts channel, tap → patient view.','Token in Firestore; console test push arrives.'],
+    ['T27','Voice input',2,['T07','T12'],true,'§8.5','voice.js native (en-IN/hi-IN, popup:true) + Web Speech fallback; MicButton.','Both languages fill the text box on the phone.'],
+
+    ['T28','Agent tools (no LLM yet)',3,['T16','T02'],false,'§10.3','groq client factory, toolDefs (6 incl. submit_proposal), tool implementations with compact results.','Each tool unit-tested with fixtures + Firestore mock.'],
+    ['T29','Prompt, emergency check, guards',3,['T28','T04'],false,'§10.5 §10.7 §10.8','System prompt + 2 few-shots, EN/HI emergency patterns, guards (schema, resolve, times, interactions, suffix, filter).','A test per guard, including Hindi.'],
+    ['T30','Agent loop + propose endpoint',3,['T29','T15'],true,'§10.2 §9.4 §9.3','runAgent (6 steps, 25 s, fallback model, repair round), POST /api/agent/propose, per-uid limit, save proposal.','Mocked-Groq tests pass; one real call returns a valid proposal.'],
+    ['T31','Approve / reject endpoints',3,['T30','T03'],false,'§9.4 §10.6','Owner/pending/age checks, re-validate, batch write meds + doses + alerts + status (chunk 500); reject.','403 / 409 / 410 cases; correct write counts.'],
+    ['T32','Agent evaluation script',3,['T30'],true,'§15.2','eval-agent.js + eval-prompts.json (~10 placeholder prompts), pass/fail table.','Table reported; failures logged as follow-ups.'],
+    ['T33','Assistant screen',3,['T31','T27','T24'],true,'§7.5 §10.6','Editable input, chips, MicButton, ProposalCard, WhySheet, emergency card, approve (requireUnlock) / reject, Add-manually fallback.','Approve → meds + doses + reminders on the phone.'],
+
+    ['T34','Caregiver invite/link endpoints',4,['T15'],false,'§9.4 §11','invites service; invite (6 digits, 10 min), link (transaction, 5/min), unlink.','Expired → 410, wrong role → 403, both user docs updated.'],
+    ['T35','Patient-side caregiver UI',4,['T34','T13'],false,'§7.5','Invite code + QR + countdown; linked caregivers list with unlink.','Works end to end with T36.'],
+    ['T36','Caregiver link page + dashboard',4,['T34','T17','T12'],false,'§7.5','/c/link, live PatientCards, needs-attention filter, search, unread count in tab title.','Live update across two browsers.'],
+    ['T37','Caregiver patient detail',4,['T36','T38'],false,'§7.5','Today / Medicines / History / Alerts tabs; acknowledge alerts.','Acknowledge works; no edit controls.'],
+    ['T38','History + adherence chart',4,['T20'],false,'§7.5','Recharts 7-day chart, adherence %, missed list + filter chips, uid prop.','Counts match seeded data in both themes.'],
+    ['T39','FCM + missed/refill jobs',4,['T15','T03'],false,'§9.4 §9.5 §9.6','alerts.createOnce, fcm send + prune, checkMissed, checkRefills, jobsAuth (timingSafeEqual), /jobs route.','403 without secret; idempotent across runs; missed → taken allowed.'],
+    ['T40','Firestore rules + indexes',4,['T11'],true,'§12.2 §11 §15.1','firestore.rules, firestore.indexes.json, firebase.json, emulator rules tests, deploy.','Rules tests green; deployed with firebase deploy --only firestore.'],
+    ['T41','Deploy web + scheduler',4,['T39','T40','T36'],true,'§14.3','Hosting deploy, API redeploy with secrets, Cloud Scheduler job, CORS origins.','Dashboard live on .web.app; push reaches caregiver phone.'],
+
+    ['T42','Security pass',5,['T41'],false,'§12.1 §12.3 §9.7','Checklist review, npm audit, grep bundle for secrets, docs/security.md.','Checklist with pass/fail evidence.'],
+    ['T43','Hindi + i18n audit',5,['T33','T37'],true,'D22 §7.6','Move hardcoded strings, fill hi.json, agent replies follow locale.','No English UI in Hindi mode (except brand names).'],
+    ['T44','Accessibility + theme pass',5,['T43'],true,'§7.6 §7.7','Touch targets, contrast, large-text overflow, aria-labels, focus, remove /dev routes.','Per-screen checklist; phone check in dark + large text.'],
+    ['T45','Demo seed script',5,['T31','T39'],false,'§17','seed-demo.js --reset: Ramesh + Priya linked, 3 meds, dose due in 2 min, one missed, one low stock.','Both accounts show expected state.'],
+    ['T46','README + docs',5,['T45'],false,'§14 §17 §18','README, docs/demo-script.md, docs/architecture.md with Mermaid architecture + DB diagrams.','Clean-clone walkthrough with the user.'],
+    ['T47','Bug-fix sessions (one bug each)',5,[],true,'§15.3','Add each QA bug below as T47a, T47b… One bug per Claude session; regression test when logic is pure.','QA owner re-checks each item.'],
+  ];
+
+  const BASE = RAW.map(([id, title, phase, needs, human, refs, todo, verify]) =>
+    ({ id, title, phase, needs, human, refs, todo, verify }));
+
+  const STATUSES = [
+    { v: 'todo', label: 'To do' },
+    { v: 'doing', label: 'In progress' },
+    { v: 'blocked', label: 'Blocked' },
+    { v: 'done', label: 'Done' },
+  ];
+  const FILTERS = [
+    { v: 'all', label: 'All' },
+    { v: 'ready', label: 'Ready' },
+    { v: 'doing', label: 'In progress' },
+    { v: 'blocked', label: 'Blocked' },
+    { v: 'human', label: 'Needs a person' },
+    { v: 'late', label: 'Behind schedule' },
+    { v: 'done', label: 'Done' },
+  ];
+
+  const KEY = 'medisaathi-tracker-v1';
+  const store = {
+    get() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } },
+    set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* storage unavailable */ } },
+  };
+
+  let state = store.get() || {};
+  state.tasks ||= {};       // id -> { status, note, doneAt }
+  state.bugs ||= [];        // [{ id, title }]
+  state.start ||= null;     // ISO string
+  state.theme ||= 'auto';
+  let filter = 'all';
+  let query = '';
+  const open = new Set();
+
+  const allTasks = () => {
+    const bugTasks = state.bugs.map(b => ({
+      id: b.id, title: b.title, phase: 5, needs: [], human: true, refs: '§15.3',
+      todo: 'Reproduce, fix, add a regression test if the logic is pure.', verify: 'QA owner re-checks.', bug: true,
+    }));
+    return [...BASE, ...bugTasks];
+  };
+  const ts = id => state.tasks[id] || { status: 'todo', note: '' };
+  const isDone = id => ts(id).status === 'done';
+  const missingDeps = t => t.needs.filter(d => !isDone(d));
+  const isReady = t => !isDone(t.id) && missingDeps(t).length === 0;
+  const save = () => store.set(state);
+
+  const elapsedHours = () => state.start ? (Date.now() - new Date(state.start).getTime()) / 3.6e6 : null;
+  const isLate = t => {
+    const h = elapsedHours();
+    if (h == null || isDone(t.id) || t.bug) return false;
+    return h > PHASES[t.phase].block[1];
+  };
+
+  function nextTask() {
+    const tasks = allTasks();
+    return tasks.find(t => ts(t.id).status === 'doing')
+      || tasks.find(t => isReady(t) && ts(t.id).status !== 'blocked' && !(t.id === 'T47' && !state.bugs.length));
+  }
+
+  function matches(t) {
+    if (query) {
+      const hay = `${t.id} ${t.title} ${t.refs} ${t.todo}`.toLowerCase();
+      if (!hay.includes(query)) return false;
+    }
+    const s = ts(t.id).status;
+    switch (filter) {
+      case 'ready': return isReady(t) && s !== 'blocked';
+      case 'doing': return s === 'doing';
+      case 'blocked': return s === 'blocked';
+      case 'human': return t.human && s !== 'done';
+      case 'late': return isLate(t);
+      case 'done': return s === 'done';
+      default: return true;
+    }
+  }
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function badgeHtml(t) {
+    const s = ts(t.id).status;
+    const out = [];
+    if (s === 'done') out.push('<span class="badge b-done">✓ Done</span>');
+    else if (s === 'doing') out.push('<span class="badge b-doing">● In progress</span>');
+    else if (s === 'blocked') out.push('<span class="badge b-blocked">■ Blocked</span>');
+    else if (isReady(t)) out.push('<span class="badge b-ready">▶ Ready</span>');
+    else out.push(`<span class="badge b-locked">🔒 Waiting on ${esc(missingDeps(t).join(', '))}</span>`);
+    if (t.human) out.push('<span class="badge b-human">👤 Needs a person</span>');
+    if (isLate(t)) out.push('<span class="badge b-late">⏱ Behind schedule</span>');
+    return out.join('');
+  }
+
+  function taskHtml(t, nextId) {
+    const s = ts(t.id);
+    const deps = t.needs.length
+      ? t.needs.map(d => `<button type="button" class="dep ${isDone(d) ? 'ok' : ''}" data-jump="${d}">${isDone(d) ? '✓ ' : ''}${d}</button>`).join('')
+      : '<span class="muted">None</span>';
+    const options = STATUSES.map(o => `<option value="${o.v}" ${o.v === s.status ? 'selected' : ''}>${o.label}</option>`).join('');
+    const isOpen = open.has(t.id);
+    return `
+      <article class="task st-${s.status} ${t.id === nextId ? 'is-next' : ''} ${isOpen ? 'open' : ''}" id="task-${t.id}" data-id="${t.id}">
+        <div class="task-main">
+          <label class="sr-only" for="st-${t.id}">Status of ${t.id}</label>
+          <select id="st-${t.id}" data-status="${t.id}">${options}</select>
+          <div class="task-title">
+            <span class="id">${t.id}</span><span class="name">${esc(t.title)}</span>
+            <div class="task-badges">${badgeHtml(t)}</div>
+          </div>
+          <button type="button" class="expand" data-toggle="${t.id}" aria-expanded="${isOpen}" aria-controls="det-${t.id}">
+            <span class="chev" aria-hidden="true">›</span><span class="sr-only">Details for ${t.id}</span>
+          </button>
+        </div>
+        <div class="details" id="det-${t.id}">
+          <dl>
+            <dt>Do</dt><dd>${esc(t.todo)}</dd>
+            <dt>Verify</dt><dd>${esc(t.verify)}</dd>
+            <dt>Needs</dt><dd>${deps}</dd>
+            <dt>PLAN.md</dt><dd>${esc(t.refs)}</dd>
+            ${s.doneAt ? `<dt>Done at</dt><dd>${new Date(s.doneAt).toLocaleString()}</dd>` : ''}
+          </dl>
+          <label class="small muted" for="note-${t.id}">Notes (who, blockers, deviations)</label>
+          <textarea class="note" id="note-${t.id}" data-note="${t.id}" placeholder="e.g. waiting on Firebase config from Cloud owner">${esc(s.note || '')}</textarea>
+          <div class="copy-row">
+            <button type="button" data-copy="${t.id}">Copy prompt for Claude</button>
+            ${t.bug ? `<button type="button" data-delbug="${t.id}">Remove bug</button>` : ''}
+            ${t.id === 'T47' ? '<button type="button" data-addbug>+ Add bug</button>' : ''}
+          </div>
+        </div>
+      </article>`;
+  }
+
+  function render() {
+    const tasks = allTasks();
+    const next = nextTask();
+    const nextId = next?.id;
+    const main = document.getElementById('phases');
+
+    main.innerHTML = PHASES.map(p => {
+      const inPhase = tasks.filter(t => t.phase === p.id);
+      const visible = inPhase.filter(matches);
+      const done = inPhase.filter(t => isDone(t.id)).length;
+      const pct = inPhase.length ? Math.round(done / inPhase.length * 100) : 0;
+      const h = elapsedHours();
+      const late = h != null && h > p.block[1] && done < inPhase.length;
+      const current = h != null && h >= p.block[0] && h < p.block[1];
+      if (!visible.length && (query || filter !== 'all')) return '';
+      return `
+        <section class="card phase" aria-labelledby="ph-${p.id}">
+          <div class="phase-head">
+            <div>
+              <h2 id="ph-${p.id}">${p.name}</h2>
+              <div class="small muted">Target: hour ${p.block[0]}–${p.block[1]} · ${done}/${inPhase.length} done
+                ${current ? ' · <span class="badge b-doing">Now</span>' : ''}
+                ${late ? ' · <span class="badge b-late">Behind schedule</span>' : ''}</div>
+            </div>
+            <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" aria-label="${p.name} progress"><span style="width:${pct}%"></span></div>
+          </div>
+          ${visible.length ? visible.map(t => taskHtml(t, nextId)).join('') : '<div class="empty">No tasks match.</div>'}
+        </section>`;
+    }).join('') || '<div class="card empty">No tasks match this filter.</div>';
+
+    // Summary
+    const counts = { todo: 0, doing: 0, blocked: 0, done: 0 };
+    tasks.forEach(t => counts[ts(t.id).status]++);
+    const total = tasks.length;
+    document.getElementById('overallText').textContent = `${counts.done} / ${total}`;
+    document.getElementById('overallBar').style.width = `${total ? counts.done / total * 100 : 0}%`;
+    document.getElementById('statusCounts').textContent =
+      `${counts.doing} in progress · ${counts.blocked} blocked · ${counts.todo} to do`;
+
+    document.getElementById('nextTitle').textContent = next ? `${next.id} · ${next.title}` : 'All done — rehearse the demo!';
+    document.getElementById('nextMeta').textContent = next
+      ? `${PHASES[next.phase].name}${next.human ? ' · needs a person' : ''} · PLAN ${next.refs}` : '';
+    document.getElementById('nextCopyBtn').disabled = !next;
+    document.getElementById('nextJumpBtn').disabled = !next;
+
+    renderClock();
+    renderFilters();
+  }
+
+  function renderFilters() {
+    document.getElementById('filters').innerHTML = FILTERS.map(f =>
+      `<button type="button" class="chip" data-filter="${f.v}" aria-pressed="${f.v === filter}">${f.label}</button>`).join('');
+  }
+
+  function renderClock() {
+    const h = elapsedHours();
+    const text = document.getElementById('clockText');
+    const hint = document.getElementById('clockHint');
+    if (h == null) { text.textContent = 'Not started'; hint.textContent = 'Set the start time to track the hour gates.'; return; }
+    if (h < 0) { text.textContent = 'Starts soon'; hint.textContent = `Begins ${new Date(state.start).toLocaleString()}`; return; }
+    const hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
+    const left = Math.max(0, 24 - h);
+    text.textContent = `Hour ${hh}:${String(mm).padStart(2, '0')} / 24`;
+    const phase = PHASES.find(p => h >= p.block[0] && h < p.block[1]);
+    hint.textContent = h >= 24 ? 'Time is up.'
+      : h >= 23 ? `Code freeze — rehearse the demo · ${left.toFixed(1)} h left`
+      : `${phase ? 'Should be in ' + phase.name : ''} · ${left.toFixed(1)} h left`;
+  }
+
+  function promptFor(id) {
+    const t = allTasks().find(x => x.id === id);
+    if (t?.bug) return `Do bug-fix session ${t.id} from CLAUDE.md (T47+): "${t.title}". Follow the session protocol.`;
+    return `Do task ${id} from CLAUDE.md. Follow the session protocol.`;
+  }
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+  async function copy(text, msg = 'Copied') {
+    try { await navigator.clipboard.writeText(text); toast(msg); }
+    catch {
+      const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
+      ta.select(); try { document.execCommand('copy'); toast(msg); } catch { toast('Copy failed'); }
+      ta.remove();
+    }
+  }
+
+  function jump(id) {
+    filter = 'all'; query = ''; document.getElementById('search').value = '';
+    open.add(id); render();
+    const el = document.getElementById(`task-${id}`);
+    if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.querySelector('select')?.focus({ preventScroll: true }); }
+  }
+
+  function nextBugId() {
+    const letters = 'abcdefghijklmnopqrstuvwxyz';
+    const used = new Set(state.bugs.map(b => b.id));
+    for (let i = 0; i < 26 * 26; i++) {
+      const suffix = i < 26 ? letters[i] : letters[Math.floor(i / 26) - 1] + letters[i % 26];
+      const id = `T47${suffix}`;
+      if (!used.has(id)) return id;
+    }
+    return `T47-${Date.now()}`;
+  }
+
+  // Theme
+  function applyTheme() {
+    const root = document.documentElement;
+    if (state.theme === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', state.theme);
+    document.getElementById('themeBtn').textContent = `Theme: ${state.theme}`;
+  }
+
+  // Events
+  document.addEventListener('change', e => {
+    const sid = e.target.dataset.status;
+    if (sid) {
+      const prev = ts(sid);
+      const status = e.target.value;
+      state.tasks[sid] = { ...prev, status, doneAt: status === 'done' ? (prev.doneAt || new Date().toISOString()) : null };
+      save(); render();
+      if (status === 'done') toast(`${sid} done`);
+    }
+  });
+  document.addEventListener('input', e => {
+    const nid = e.target.dataset.note;
+    if (nid) { state.tasks[nid] = { ...ts(nid), note: e.target.value }; save(); }
+    if (e.target.id === 'search') { query = e.target.value.trim().toLowerCase(); render(); document.getElementById('search').focus(); }
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.toggle) {
+      const id = b.dataset.toggle;
+      open.has(id) ? open.delete(id) : open.add(id);
+      const art = document.getElementById(`task-${id}`);
+      art.classList.toggle('open'); b.setAttribute('aria-expanded', open.has(id));
+    } else if (b.dataset.filter) {
+      filter = b.dataset.filter; render();
+    } else if (b.dataset.jump) {
+      jump(b.dataset.jump);
+    } else if (b.dataset.copy) {
+      copy(promptFor(b.dataset.copy), 'Prompt copied — paste it into a fresh Claude session');
+    } else if ('addbug' in b.dataset) {
+      const title = prompt('Bug title (one bug per session):');
+      if (title && title.trim()) {
+        const id = nextBugId();
+        state.bugs.push({ id, title: title.trim() }); save(); open.add(id); render(); toast(`${id} added`);
+      }
+    } else if (b.dataset.delbug) {
+      const id = b.dataset.delbug;
+      state.bugs = state.bugs.filter(x => x.id !== id); delete state.tasks[id]; save(); render();
+    }
+  });
+
+  document.getElementById('nextCopyBtn').onclick = () => {
+    const n = nextTask(); if (n) copy(promptFor(n.id), 'Prompt copied — paste it into a fresh Claude session');
+  };
+  document.getElementById('nextJumpBtn').onclick = () => { const n = nextTask(); if (n) jump(n.id); };
+
+  const startInput = document.getElementById('startInput');
+  const toLocalInput = iso => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+  if (state.start) startInput.value = toLocalInput(state.start);
+  startInput.onchange = () => { state.start = startInput.value ? new Date(startInput.value).toISOString() : null; save(); render(); };
+  document.getElementById('startNowBtn').onclick = () => {
+    state.start = new Date().toISOString(); startInput.value = toLocalInput(state.start); save(); render(); toast('Clock started');
+  };
+
+  document.getElementById('themeBtn').onclick = () => {
+    state.theme = { auto: 'light', light: 'dark', dark: 'auto' }[state.theme]; save(); applyTheme();
+  };
+
+  document.getElementById('mdBtn').onclick = () => {
+    const lines = allTasks().map(t => `- [${isDone(t.id) ? 'x' : ' '}] **${t.id}: ${t.title}**${ts(t.id).note ? ` — ${ts(t.id).note.replace(/\s+/g, ' ')}` : ''}`);
+    copy(lines.join('\n'), 'Markdown checklist copied');
+  };
+  document.getElementById('exportBtn').onclick = () => {
+    const blob = new Blob([JSON.stringify({ ...state, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `medisaathi-progress-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`;
+    a.click(); URL.revokeObjectURL(a.href);
+  };
+  const importFile = document.getElementById('importFile');
+  document.getElementById('importBtn').onclick = () => importFile.click();
+  importFile.onchange = async () => {
+    const f = importFile.files[0]; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!data || typeof data.tasks !== 'object') throw new Error('bad file');
+      state = { tasks: data.tasks, bugs: data.bugs || [], start: data.start || null, theme: state.theme };
+      save(); startInput.value = state.start ? toLocalInput(state.start) : ''; render(); toast('Progress imported');
+    } catch { toast('That file is not a tracker export'); }
+    importFile.value = '';
+  };
+  document.getElementById('resetBtn').onclick = () => {
+    if (confirm('Reset all progress, notes, bugs and the clock?')) {
+      state = { tasks: {}, bugs: [], start: null, theme: state.theme }; save(); startInput.value = ''; open.clear(); render();
+    }
+  };
+
+  // Refresh the clock every minute; full re-render only when not typing in a field.
+  setInterval(() => {
+    if (!state.start) return;
+    const typing = ['TEXTAREA', 'INPUT', 'SELECT'].includes(document.activeElement?.tagName);
+    typing ? renderClock() : render();
+  }, 60_000);
+  applyTheme();
+  render();
+})();
+</script>
+</body>
+</html>
